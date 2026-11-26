@@ -1,4 +1,8 @@
-import { DeveloperBoardOutlined, RestartAltRounded } from '@mui/icons-material'
+import {
+  BoltRounded,
+  DeveloperBoardOutlined,
+  RestartAltRounded,
+} from '@mui/icons-material'
 import { Divider, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useMemo, useState } from 'react'
@@ -14,6 +18,7 @@ import {
 } from '@/providers/app-data-context'
 import { restartCore } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
+import { openExternalUrl } from '@/utils/open-external-url'
 
 import { EnhancedCard } from './enhanced-card'
 
@@ -116,24 +121,51 @@ export const ClashInfoCard = () => {
     systemProxyAddress,
   ])
 
+  // 识别当前是否运行 Velox 魔改内核，并在首页卡片提供直达内嵌实时加速遥测面板的快捷入口
+  const isVeloxKernel = Boolean(
+    clashVersion && clashVersion.toLowerCase().includes('velox'),
+  )
+
+  const onOpenVeloxDashboard = useLockFn(async () => {
+    try {
+      await openExternalUrl('http://127.0.0.1:17908/velox')
+    } catch {
+      // 外部浏览器打开失败时静默忽略，避免打断主界面交互
+    }
+  })
+
   return (
     <EnhancedCard
       title={t('home.components.clashInfo.title')}
       icon={<DeveloperBoardOutlined />}
       iconColor="warning"
       action={
-        <Tooltip title={t('shared.actions.restart')}>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={t('shared.actions.restart')}
-              loading={restarting}
-              onClick={onRestart}
-            >
-              <RestartAltRounded />
-            </IconButton>
-          </span>
-        </Tooltip>
+        <Stack direction="row" spacing={0.5} alignItems="center">
+          {isVeloxKernel && (
+            <Tooltip title="VELOX 内核加速遥测 (127.0.0.1:17908/velox)">
+              <IconButton
+                size="small"
+                color="success"
+                aria-label="VELOX Dashboard"
+                onClick={onOpenVeloxDashboard}
+              >
+                <BoltRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          <Tooltip title={t('shared.actions.restart')}>
+            <span>
+              <IconButton
+                size="small"
+                aria-label={t('shared.actions.restart')}
+                loading={restarting}
+                onClick={onRestart}
+              >
+                <RestartAltRounded />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
       }
     >
       {cardContent}

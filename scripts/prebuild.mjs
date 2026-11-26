@@ -158,16 +158,20 @@ async function updateHashCache(targetPath) {
   }
 }
 
-// Mihomo release maps
-const META_ALPHA_VERSION_URL =
-  'https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha/version.txt'
-const META_ALPHA_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha`
+// Mihomo release maps（支持通过 MIHOMO_REPO 指向自定义加速内核仓库，默认使用 TingRuazhang/mihomo）
+const UPSTREAM_MIHOMO_REPO = 'MetaCubeX/mihomo'
+const MIHOMO_REPO = process.env.MIHOMO_REPO || 'TingRuazhang/mihomo'
+
+const META_ALPHA_VERSION_URL = `https://github.com/${UPSTREAM_MIHOMO_REPO}/releases/download/Prerelease-Alpha/version.txt`
+const META_ALPHA_URL_PREFIX = `https://github.com/${UPSTREAM_MIHOMO_REPO}/releases/download/Prerelease-Alpha`
 let META_ALPHA_VERSION
 
-const META_VERSION_URL =
-  'https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt'
-const META_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download`
+const META_VERSION_URL = `https://github.com/${MIHOMO_REPO}/releases/latest/download/version.txt`
+const META_URL_PREFIX = `https://github.com/${MIHOMO_REPO}/releases/download`
+const UPSTREAM_META_VERSION_URL = `https://github.com/${UPSTREAM_MIHOMO_REPO}/releases/latest/download/version.txt`
+const UPSTREAM_META_URL_PREFIX = `https://github.com/${UPSTREAM_MIHOMO_REPO}/releases/download`
 let META_VERSION
+let ACTIVE_META_URL_PREFIX = META_URL_PREFIX
 
 const META_ALPHA_MAP = {
   'win32-x64': 'mihomo-windows-amd64-v2',
@@ -249,14 +253,24 @@ async function getLatestReleaseVersion() {
   if (httpProxy) options.agent = new HttpsProxyAgent(httpProxy)
 
   try {
-    const response = await fetch(META_VERSION_URL, {
+    let response = await fetch(META_VERSION_URL, {
       ...options,
       method: 'GET',
     })
+    if (!response.ok && META_VERSION_URL !== UPSTREAM_META_VERSION_URL) {
+      log_info(
+        `Custom repo ${MIHOMO_REPO} release unavailable (${response.status}), falling back to ${UPSTREAM_MIHOMO_REPO}`,
+      )
+      ACTIVE_META_URL_PREFIX = UPSTREAM_META_URL_PREFIX
+      response = await fetch(UPSTREAM_META_VERSION_URL, {
+        ...options,
+        method: 'GET',
+      })
+    }
     if (!response.ok)
       throw new Error(`Failed to fetch ${META_VERSION_URL}: ${response.status}`)
     META_VERSION = (await response.text()).trim()
-    log_info(`Latest release version: ${META_VERSION}`)
+    log_info(`Latest release version: ${META_VERSION} (${ACTIVE_META_URL_PREFIX})`)
     await setCachedVersion('META_VERSION', META_VERSION)
   } catch (err) {
     log_error('Error fetching latest release version:', err.message)
@@ -293,7 +307,7 @@ function mihomo() {
     targetFile: `verge-mihomo-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
     exeFile: `${name}${isWin ? '.exe' : ''}`,
     zipFile: `${name}-${META_VERSION}.${urlExt}`,
-    downloadURL: `${META_URL_PREFIX}/${META_VERSION}/${name}-${META_VERSION}.${urlExt}`,
+    downloadURL: `${ACTIVE_META_URL_PREFIX}/${META_VERSION}/${name}-${META_VERSION}.${urlExt}`,
   }
 }
 
